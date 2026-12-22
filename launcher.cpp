@@ -25,7 +25,6 @@ enum class Screen { Loading, Main, Account };
 struct AppState {
     Screen screen = Screen::Loading;
 
-    // Загрузка
     float progress = 0.f;
     int   currentStep = -1;
     std::vector<int> stepState;
@@ -34,17 +33,15 @@ struct AppState {
     bool  cancelled = false;
     float stepTimer = 0.f;
 
-    // Аккаунт (демо)
     std::wstring userName = L"Player";
     std::wstring userEmail = L"player@mintdlc.ru";
     std::wstring userPlan = L"3 Months";
     std::wstring userExpires = L"22.03.2027";
     bool subscribed = true;
 
-    // Кнопки (hit-test)
     RectF btnPlay, btnAccount, btnClose, btnBack, btnLogout;
-    bool  hoverPlay = false, hoverAccount = false, hoverClose = false;
-    bool  hoverBack = false, hoverLogout = false;
+    bool hoverPlay = false, hoverAccount = false, hoverClose = false;
+    bool hoverBack = false, hoverLogout = false;
 
     AppState() { stepState.assign(4, 0); }
 };
@@ -225,7 +222,6 @@ static void DrawLoading(Graphics& g, float t) {
     }
     g.DrawString(sub, -1, &subFont, RectF(0, 300, (REAL)WIN_W, 24), &sf, &gray);
 
-    // Прогресс
     float bx = 56.f, by = 350.f, bw = WIN_W - 112.f, bh = 6.f;
     Font labelFont(&ff, 11.f, FontStyleBold, UnitPixel);
     Font pctFont(&ff, 22.f, FontStyleBold, UnitPixel);
@@ -263,7 +259,6 @@ static void DrawLoading(Graphics& g, float t) {
     RectF bsz; g.MeasureString(bytes, -1, &smallFont, PointF(0, 0), &bsz);
     g.DrawString(bytes, -1, &smallFont, PointF(bx + bw - bsz.Width, by + 16), &gray);
 
-    // Шаги
     const wchar_t* labels[] = {
         L"Проверка целостности файлов", L"Загрузка обновления ядра",
         L"Проверка подписки", L"Инъекция в Minecraft"
@@ -306,7 +301,6 @@ static void DrawLoading(Graphics& g, float t) {
         g.DrawString(stText, -1, &statusFont, PointF(r.X + sw - ssz.Width - 14, r.Y + 15), &stBrush);
     }
 
-    // Кнопки внизу
     float by2 = WIN_H - 48 - 60 - 20;
     float halfW = (sw - 10.f) / 2.f;
     g_state.btnClose = RectF(bx, by2, halfW, 44.f);
@@ -314,9 +308,8 @@ static void DrawLoading(Graphics& g, float t) {
     DrawButton(g, g_state.btnClose, L"Отменить", false, g_state.hoverClose, false);
     DrawButton(g, g_state.btnPlay, L"Запустить", true, g_state.hoverPlay, !g_state.done);
 
-    // Футер
     Pen sep(Color(255, 26, 26, 26), 1.f);
-    g.DrawLine(&sep, bx, WIN_H - 48 - 44, WIN_W - bx, WIN_H - 48 - 44);
+    g.DrawLine(&sep, (REAL)bx, (REAL)(WIN_H - 48 - 44), (REAL)(WIN_W - bx), (REAL)(WIN_H - 48 - 44));
     Font footFont(&ff, 12.f, FontStyleRegular, UnitPixel);
     g.DrawString(L"v2.0.0", -1, &footFont, PointF(bx, WIN_H - 48 - 32), &gray);
 }
@@ -330,7 +323,6 @@ static void DrawMain(Graphics& g, float t) {
     FontFamily ff(L"Segoe UI");
     StringFormat sf; sf.SetAlignment(StringAlignmentCenter);
 
-    // Заголовок
     Font titleFont(&ff, 30.f, FontStyleBold, UnitPixel);
     SolidBrush white(Color(255, 255, 255, 255));
     SolidBrush gray(Color(255, 136, 136, 136));
@@ -339,7 +331,6 @@ static void DrawMain(Graphics& g, float t) {
     Font subFont(&ff, 14.f, FontStyleRegular, UnitPixel);
     g.DrawString(L"Готов к запуску", -1, &subFont, RectF(0, 150, (REAL)WIN_W, 24), &sf, &gray);
 
-    // Центральная орб (статичная, чуть пульсирует)
     float cy = 250.f;
     float r = 50.f + 3.f * sinf(t * 1.5f);
     for (int i = 0; i < 2; i++) {
@@ -357,14 +348,12 @@ static void DrawMain(Graphics& g, float t) {
         g.FillPath(&pg, &p);
     }
 
-    // Кнопки
     float bx = 56.f, bw = WIN_W - 112.f;
     g_state.btnPlay = RectF(bx, 360.f, bw, 54.f);
     g_state.btnAccount = RectF(bx, 428.f, bw, 44.f);
     DrawButton(g, g_state.btnPlay, L"▶  Играть", true, g_state.hoverPlay, !g_state.subscribed);
     DrawButton(g, g_state.btnAccount, L"Личный кабинет", false, g_state.hoverAccount, false);
 
-    // Подсказка
     Font smallFont(&ff, 12.f, FontStyleRegular, UnitPixel);
     if (g_state.subscribed) {
         wchar_t hint[128];
@@ -376,9 +365,8 @@ static void DrawMain(Graphics& g, float t) {
             RectF(0, 492, (REAL)WIN_W, 20), &sf, &red);
     }
 
-    // Футер
     Pen sep(Color(255, 26, 26, 26), 1.f);
-    g.DrawLine(&sep, bx, WIN_H - 48 - 44, WIN_W - bx, WIN_H - 48 - 44);
+    g.DrawLine(&sep, (REAL)bx, (REAL)(WIN_H - 48 - 44), (REAL)(WIN_W - bx), (REAL)(WIN_H - 48 - 44));
     Font footFont(&ff, 12.f, FontStyleRegular, UnitPixel);
     g.DrawString(L"v2.0.0", -1, &footFont, PointF(bx, WIN_H - 48 - 32), &gray);
 }
@@ -399,14 +387,12 @@ static void DrawAccount(Graphics& g, float t) {
 
     g.DrawString(L"Личный кабинет", -1, &titleFont, PointF(bx, 100), &white);
 
-    // Карточка профиля
     RectF profile(bx, 150.f, bw, 110.f);
     SolidBrush cardBg(Color(255, 18, 18, 18));
     FillRounded(g, profile, 16.f, cardBg);
     Pen cardBorder(Color(255, 26, 26, 26), 1.f);
     DrawRounded(g, profile, 16.f, cardBorder);
 
-    // Аватар-кружок
     float ax = profile.X + 48.f, ay = profile.Y + 55.f, ar = 26.f;
     SolidBrush avBg(Color(255, 255, 255, 255));
     g.FillEllipse(&avBg, ax - ar, ay - ar, ar * 2, ar * 2);
@@ -415,11 +401,9 @@ static void DrawAccount(Graphics& g, float t) {
     StringFormat csf; csf.SetAlignment(StringAlignmentCenter); csf.SetLineAlignment(StringAlignmentCenter);
     g.DrawString(L"P", -1, &avFont, RectF(ax - ar, ay - ar, ar * 2, ar * 2), &csf, &avTxt);
 
-    // Имя + email
     g.DrawString(g_state.userName.c_str(), -1, &valueFont, PointF(profile.X + 92, profile.Y + 26), &white);
     g.DrawString(g_state.userEmail.c_str(), -1, &smallFont, PointF(profile.X + 92, profile.Y + 50), &gray);
 
-    // Статус подписки
     g.DrawString(L"ПОДПИСКА", -1, &labelFont, PointF(bx, 286), &gray);
     RectF subBox(bx, 304.f, bw, 90.f);
     SolidBrush subBg(Color(255, 18, 18, 18));
@@ -433,7 +417,6 @@ static void DrawAccount(Graphics& g, float t) {
         swprintf(exp, 128, L"Активна до %s", g_state.userExpires.c_str());
         g.DrawString(exp, -1, &smallFont, PointF(subBox.X + 20, subBox.Y + 44), &gray);
 
-        // Плашка "АКТИВНА"
         RectF pill(subBox.X + subBox.Width - 110, subBox.Y + 16, 90.f, 24.f);
         SolidBrush pillBg(Color(255, 255, 255, 255));
         FillRounded(g, pill, 12.f, pillBg);
@@ -447,15 +430,13 @@ static void DrawAccount(Graphics& g, float t) {
         g.DrawString(L"Оформите тариф на сайте", -1, &smallFont, PointF(subBox.X + 20, subBox.Y + 48), &gray);
     }
 
-    // Кнопки
     g_state.btnBack = RectF(bx, 420.f, bw, 44.f);
     g_state.btnLogout = RectF(bx, 480.f, bw, 44.f);
     DrawButton(g, g_state.btnBack, L"← Назад", false, g_state.hoverBack, false);
     DrawButton(g, g_state.btnLogout, L"Выйти из аккаунта", false, g_state.hoverLogout, false);
 
-    // Футер
     Pen sep(Color(255, 26, 26, 26), 1.f);
-    g.DrawLine(&sep, bx, WIN_H - 48 - 44, WIN_W - bx, WIN_H - 48 - 44);
+    g.DrawLine(&sep, (REAL)bx, (REAL)(WIN_H - 48 - 44), (REAL)(WIN_W - bx), (REAL)(WIN_H - 48 - 44));
     Font footFont(&ff, 12.f, FontStyleRegular, UnitPixel);
     g.DrawString(L"v2.0.0", -1, &footFont, PointF(bx, WIN_H - 48 - 32), &gray);
 }
@@ -516,13 +497,12 @@ public:
         SetWindowPos(hwnd, nullptr, (sw - WIN_W) / 2, (sh - WIN_H) / 2, 0, 0,
             SWP_NOSIZE | SWP_NOZORDER);
 
-        // Двойная буферизация через память
         hdcScreen = GetDC(hwnd);
         hdcMem = CreateCompatibleDC(hdcScreen);
         bmpMem = CreateCompatibleBitmap(hdcScreen, WIN_W, WIN_H);
         oldBmp = (HBITMAP)SelectObject(hdcMem, bmpMem);
 
-        SetTimer(hwnd, 1, 16, nullptr); // ~60 FPS
+        SetTimer(hwnd, 1, 16, nullptr);
 
         ShowWindow(hwnd, SW_SHOW);
         UpdateWindow(hwnd);
@@ -576,7 +556,6 @@ private:
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hwnd, &ps);
             if (self && self->hdcMem) {
-                // Рисуем в память
                 {
                     Graphics g(self->hdcMem);
                     g.SetSmoothingMode(SmoothingModeAntiAlias);
@@ -589,7 +568,6 @@ private:
                     case Screen::Account: DrawAccount(g, t); break;
                     }
                 }
-                // Копируем на экран одним куском
                 BitBlt(hdc, 0, 0, WIN_W, WIN_H, self->hdcMem, 0, 0, SRCCOPY);
             }
             EndPaint(hwnd, &ps);
