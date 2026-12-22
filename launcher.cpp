@@ -1,9 +1,6 @@
 // Mint DLC Launcher — native Win32 + GDI+
-// Build (MinGW):  g++ -O2 -mwindows launcher.cpp -o MintDLC-Launcher.exe -lgdiplus -luser32 -lgdi32 -lole32 -static
-// Build (MSVC):   cl /O2 /EHsc launcher.cpp /link gdiplus.lib user32.lib gdi32.lib ole32.lib
+// Build (MinGW):  g++ -O2 -mwindows launcher.cpp -o MintDLC-Launcher.exe -lgdiplus -luser32 -lgdi32 -lole32 -static -municode
 
-#define UNICODE
-#define _UNICODE
 #include <windows.h>
 #include <gdiplus.h>
 #include <string>
@@ -23,11 +20,10 @@ static const int   WIN_W = 480;
 static const int   WIN_H = 720;
 static const wchar_t* WIN_TITLE = L"Mint DLC Launcher";
 
-// Шаги загрузки
 struct Step {
     const wchar_t* label;
     const wchar_t* stage;
-    float weight;   // доля от 100
+    float weight;
 };
 static std::vector<Step> g_steps = {
     { L"Проверка целостности файлов", L"Проверка файлов", 15.f },
@@ -38,9 +34,9 @@ static std::vector<Step> g_steps = {
 
 // ===================== ГЛОБАЛЬНОЕ СОСТОЯНИЕ =====================
 struct AppState {
-    float progress = 0.f;          // 0..100
+    float progress = 0.f;
     int   currentStep = -1;
-    std::vector<int> stepState;    // 0 idle, 1 active, 2 done
+    std::vector<int> stepState;
     bool  running = true;
     bool  done = false;
     bool  cancelled = false;
@@ -76,18 +72,15 @@ static void DrawRounded(Graphics& g, RectF r, float rad, Pen& pen) {
     g.DrawPath(&pen, &p);
 }
 
-// ===================== ОТРИСОВКА ФОНА =====================
+// ===================== ФОН =====================
 static void DrawBackground(Graphics& g, float t) {
-    // Чёрный фон
     SolidBrush bg(Color(255, 0, 0, 0));
     g.FillRectangle(&bg, 0, 0, WIN_W, WIN_H);
 
-    // Aurora-блобы (плавно двигаются)
     {
         float ox = sinf(t * 0.15f) * 40.f;
         float oy = cosf(t * 0.12f) * 30.f;
 
-        // Верхний левый
         {
             GraphicsPath p;
             p.AddEllipse(20.f + ox, 20.f + oy, 320.f, 220.f);
@@ -98,7 +91,6 @@ static void DrawBackground(Graphics& g, float t) {
             pg.SetSurroundColors(surround, &cnt);
             g.FillPath(&pg, &p);
         }
-        // Правый нижний
         {
             GraphicsPath p;
             p.AddEllipse(WIN_W - 340.f - ox, WIN_H - 300.f - oy, 340.f, 260.f);
@@ -111,7 +103,6 @@ static void DrawBackground(Graphics& g, float t) {
         }
     }
 
-    // Сетка (80px) с радиальной маской
     {
         Pen grid(Color(8, 255, 255, 255), 1.f);
         for (int x = 0; x < WIN_W; x += 80)
@@ -119,30 +110,26 @@ static void DrawBackground(Graphics& g, float t) {
         for (int y = 0; y < WIN_H; y += 80)
             g.DrawLine(&grid, 0, y, WIN_W, y);
 
-        // Маска: заливаем края чёрным радиально (упрощённо — 4 градиента)
-        // Достаточно лёгкого затемнения по краям:
         GraphicsPath p;
-        p.AddRectangle(RectF(-100, -100, WIN_W + 200, WIN_H + 200));
+        p.AddRectangle(RectF(-100.f, -100.f, (REAL)(WIN_W + 200), (REAL)(WIN_H + 200)));
         PathGradientBrush pg(&p);
         pg.SetCenterColor(Color(0, 0, 0, 0));
         Color surround[] = { Color(200, 0, 0, 0) };
         int cnt = 1;
         pg.SetSurroundColors(surround, &cnt);
-        // Центр маски — центр окна
         pg.SetCenterPoint(PointF(WIN_W / 2.f, WIN_H / 2.f));
         g.FillPath(&pg, &p);
     }
 }
 
-// ===================== ОТРИСОВКА UI =====================
+// ===================== UI =====================
 static void DrawUI(Graphics& g, float t) {
-    // === Карточка ===
-    RectF card(24, 24, WIN_W - 48, WIN_H - 48);
+    // Карточка
+    RectF card(24.f, 24.f, (REAL)(WIN_W - 48), (REAL)(WIN_H - 48));
     {
         SolidBrush cardBg(Color(255, 13, 13, 13));
         FillRounded(g, card, 24.f, cardBg);
 
-        // Светящаяся рамка (пульсирует)
         BYTE a = (BYTE)(40 + 40 * (0.5f + 0.5f * sinf(t * 1.2f)));
         Pen border(Color(a, 255, 255, 255), 1.f);
         DrawRounded(g, card, 24.f, border);
@@ -151,12 +138,11 @@ static void DrawUI(Graphics& g, float t) {
         DrawRounded(g, RectF(card.X + 1, card.Y + 1, card.Width - 2, card.Height - 2), 23.f, inner);
     }
 
-    // === Шапка: логотип + бейдж ===
+    // Шапка
     {
         FontFamily ff(L"Segoe UI");
         Font logoFont(&ff, 22.f, FontStyleBold, UnitPixel);
 
-        // "MINT" белым, "DLC" серым
         SolidBrush white(Color(255, 255, 255, 255));
         SolidBrush gray(Color(255, 136, 136, 136));
         g.DrawString(L"MINT", -1, &logoFont, PointF(56, 44), &white);
@@ -164,33 +150,35 @@ static void DrawUI(Graphics& g, float t) {
         g.MeasureString(L"MINT", -1, &logoFont, PointF(0, 0), &sz);
         g.DrawString(L"DLC", -1, &logoFont, PointF(56 + sz.Width - 2, 44), &gray);
 
-        // Бейдж "Подключено"
         Font badgeFont(&ff, 11.f, FontStyleBold, UnitPixel);
-        RectF badgeRect(WIN_W - 56 - 130, 46, 130, 28);
+        RectF badgeRect((REAL)(WIN_W - 56 - 130), 46.f, 130.f, 28.f);
         SolidBrush badgeBg(Color(255, 20, 20, 20));
         FillRounded(g, badgeRect, 14.f, badgeBg);
         Pen badgeBorder(Color(255, 26, 26, 26), 1.f);
         DrawRounded(g, badgeRect, 14.f, badgeBorder);
 
-        // Точка с пульсацией
         float pulse = 0.5f + 0.5f * sinf(t * 2.5f);
         SolidBrush dot(Color(255, 255, 255, 255));
-        g.FillEllipse(&dot, badgeRect.X + 12, badgeRect.Y + 11, 6, 6);
+        g.FillEllipse(&dot,
+            (REAL)(badgeRect.X + 12), (REAL)(badgeRect.Y + 11),
+            (REAL)6, (REAL)6);
         Pen dotRing(Color((BYTE)(120 * (1.f - pulse)), 255, 255, 255), 1.f);
         float ringR = 3.f + pulse * 4.f;
-        g.DrawEllipse(&dotRing, badgeRect.X + 15 - ringR, badgeRect.Y + 14 - ringR, ringR * 2, ringR * 2);
+        g.DrawEllipse(&dotRing,
+            (REAL)(badgeRect.X + 15 - ringR), (REAL)(badgeRect.Y + 14 - ringR),
+            (REAL)(ringR * 2), (REAL)(ringR * 2));
 
         SolidBrush badgeTxt(Color(255, 136, 136, 136));
-        g.DrawString(L"ПОДКЛЮЧЕНО", -1, &badgeFont, PointF(badgeRect.X + 24, badgeRect.Y + 7), &badgeTxt);
+        g.DrawString(L"ПОДКЛЮЧЕНО", -1, &badgeFont,
+            PointF(badgeRect.X + 24, badgeRect.Y + 7), &badgeTxt);
     }
 
-    // === Центральная орб ===
+    // Орб
     {
         float cx = WIN_W / 2.f;
         float cy = 190.f;
         float r  = 42.f + 3.f * sinf(t * 1.5f);
 
-        // Внешние кольца
         for (int i = 0; i < 2; i++) {
             float rr = r + 10.f + i * 10.f;
             BYTE a = (BYTE)(60 * (1.f - i * 0.5f));
@@ -198,7 +186,6 @@ static void DrawUI(Graphics& g, float t) {
             g.DrawEllipse(&ring, cx - rr, cy - rr, rr * 2, rr * 2);
         }
 
-        // Сама сфера (радиальный градиент)
         GraphicsPath p;
         p.AddEllipse(cx - r, cy - r, r * 2, r * 2);
         PathGradientBrush pg(&p);
@@ -209,28 +196,25 @@ static void DrawUI(Graphics& g, float t) {
         pg.SetCenterPoint(PointF(cx - r * 0.3f, cy - r * 0.3f));
         g.FillPath(&pg, &p);
 
-        // Блик
         SolidBrush shine(Color(120, 255, 255, 255));
         g.FillEllipse(&shine, cx - r * 0.5f, cy - r * 0.5f, r * 0.5f, r * 0.35f);
     }
 
-    // === Заголовок статуса ===
+    // Заголовок
     {
         FontFamily ff(L"Segoe UI");
         Font titleFont(&ff, 26.f, FontStyleBold, UnitPixel);
         Font subFont(&ff, 14.f, FontStyleRegular, UnitPixel);
 
-        // "Загрузка Mint DLC" — белый с лёгким свечением
         StringFormat sf;
         sf.SetAlignment(StringAlignmentCenter);
         RectF titleRect(0, 256, (REAL)WIN_W, 40);
         SolidBrush white(Color(255, 255, 255, 255));
         g.DrawString(L"Загрузка Mint DLC", -1, &titleFont, titleRect, &sf, &white);
 
-        // Подзаголовок — текущий шаг
         const wchar_t* sub = L"Подготовка лаунчера…";
+        static wchar_t buf[256];
         if (g_state.currentStep >= 0 && g_state.currentStep < (int)g_steps.size()) {
-            static wchar_t buf[256];
             swprintf(buf, 256, L"%s…", g_steps[g_state.currentStep].label);
             sub = buf;
         }
@@ -241,14 +225,13 @@ static void DrawUI(Graphics& g, float t) {
         g.DrawString(sub, -1, &subFont, subRect, &sf, &gray);
     }
 
-    // === Прогресс-бар ===
+    // Прогресс
     {
         float bx = 56.f;
         float by = 350.f;
         float bw = WIN_W - 112.f;
         float bh = 6.f;
 
-        // Подписи сверху
         FontFamily ff(L"Segoe UI");
         Font labelFont(&ff, 11.f, FontStyleBold, UnitPixel);
         Font pctFont(&ff, 22.f, FontStyleBold, UnitPixel);
@@ -263,15 +246,15 @@ static void DrawUI(Graphics& g, float t) {
         swprintf(pct, 16, L"%d", (int)g_state.progress);
         RectF pctSz;
         g.MeasureString(pct, -1, &pctFont, PointF(0, 0), &pctSz);
-        g.DrawString(pct, -1, &pctFont, PointF(bx + bw - pctSz.Width - 18, by - 44), &white);
-        g.DrawString(L"%", -1, &smallFont, PointF(bx + bw - 14, by - 30), &gray);
+        g.DrawString(pct, -1, &pctFont,
+            PointF(bx + bw - pctSz.Width - 18, by - 44), &white);
+        g.DrawString(L"%", -1, &smallFont,
+            PointF(bx + bw - 14, by - 30), &gray);
 
-        // Трек
         RectF track(bx, by, bw, bh);
         SolidBrush trackBg(Color(255, 26, 26, 26));
         FillRounded(g, track, bh / 2.f, trackBg);
 
-        // Заполнение
         if (g_state.progress > 0.f) {
             float fw = bw * (g_state.progress / 100.f);
             if (fw < bh) fw = bh;
@@ -281,12 +264,11 @@ static void DrawUI(Graphics& g, float t) {
                 PointF(bx, by), PointF(bx + fw, by),
                 Color(255, 100, 100, 100), Color(255, 255, 255, 255));
             lg.SetWrapMode(WrapModeTileFlipX);
-            FillRounded(g, fill, bh / 2.f, &lg);
+            FillRounded(g, fill, bh / 2.f, lg);
 
-            // Свечение на конце
             float gx = bx + fw - 8.f;
             GraphicsPath gp;
-            gp.AddEllipse(gx - 12, by - 6, 24, bh + 12);
+            gp.AddEllipse((REAL)(gx - 12), (REAL)(by - 6), (REAL)24, (REAL)(bh + 12));
             PathGradientBrush pg(&gp);
             pg.SetCenterColor(Color(180, 255, 255, 255));
             Color surround[] = { Color(0, 255, 255, 255) };
@@ -295,7 +277,6 @@ static void DrawUI(Graphics& g, float t) {
             g.FillPath(&pg, &gp);
         }
 
-        // Мета: стадия и байты
         const wchar_t* stage = L"Ожидание";
         if (g_state.currentStep >= 0 && g_state.currentStep < (int)g_steps.size())
             stage = g_steps[g_state.currentStep].stage;
@@ -309,10 +290,11 @@ static void DrawUI(Graphics& g, float t) {
         swprintf(bytes, 32, L"%d / %d МБ", doneMb, totalMb);
         RectF bytesSz;
         g.MeasureString(bytes, -1, &smallFont, PointF(0, 0), &bytesSz);
-        g.DrawString(bytes, -1, &smallFont, PointF(bx + bw - bytesSz.Width, by + 16), &gray);
+        g.DrawString(bytes, -1, &smallFont,
+            PointF(bx + bw - bytesSz.Width, by + 16), &gray);
     }
 
-    // === Список шагов ===
+    // Шаги
     {
         float sx = 56.f;
         float sy = 420.f;
@@ -335,7 +317,6 @@ static void DrawUI(Graphics& g, float t) {
                 DrawRounded(g, r, 10.f, activeBorder);
             }
 
-            // Иконка-кружок
             float ix = r.X + 16.f;
             float iy = r.Y + sh / 2.f;
             float ir = 9.f;
@@ -351,7 +332,6 @@ static void DrawUI(Graphics& g, float t) {
             } else if (st == 1) {
                 Pen ring(Color(255, 255, 255, 255), 1.4f);
                 g.DrawEllipse(&ring, ix - ir, iy - ir, ir * 2, ir * 2);
-                // Вращающаяся дуга
                 float a0 = fmodf(t * 200.f, 360.f);
                 Pen arc(Color(255, 255, 255, 255), 1.8f);
                 arc.SetStartCap(LineCapRound);
@@ -362,12 +342,11 @@ static void DrawUI(Graphics& g, float t) {
                 g.DrawEllipse(&idle, ix - ir, iy - ir, ir * 2, ir * 2);
             }
 
-            // Текст
             Color txtCol = (st == 0) ? Color(255, 136, 136, 136) : Color(255, 255, 255, 255);
             SolidBrush txtBrush(txtCol);
-            g.DrawString(g_steps[i].label, -1, &stepFont, PointF(r.X + 40, r.Y + 12), &txtBrush);
+            g.DrawString(g_steps[i].label, -1, &stepFont,
+                PointF(r.X + 40, r.Y + 12), &txtBrush);
 
-            // Статус справа
             const wchar_t* stText = (st == 2) ? L"ГОТОВО" : (st == 1 ? L"…" : L"—");
             Color stCol = (st == 2) ? Color(255, 255, 255, 255) : Color(255, 136, 136, 136);
             SolidBrush stBrush(stCol);
@@ -378,9 +357,9 @@ static void DrawUI(Graphics& g, float t) {
         }
     }
 
-    // === Кнопки ===
+    // Кнопки
     {
-        float by = WIN_H - 48 - 60 - 20; // над футером
+        float by = WIN_H - 48 - 60 - 20;
         float bx = 56.f;
         float bw = WIN_W - 112.f;
         float bh = 44.f;
@@ -390,7 +369,6 @@ static void DrawUI(Graphics& g, float t) {
         FontFamily ff(L"Segoe UI");
         Font btnFont(&ff, 14.f, FontStyleBold, UnitPixel);
 
-        // "Отменить" — outline
         RectF r1(bx, by, halfW, bh);
         {
             SolidBrush bg(Color(255, 13, 13, 13));
@@ -405,7 +383,6 @@ static void DrawUI(Graphics& g, float t) {
             g.DrawString(L"Отменить", -1, &btnFont, r1, &sf, &txt);
         }
 
-        // "Запустить" — primary (белая) или disabled
         RectF r2(bx + halfW + gap, by, halfW, bh);
         {
             bool enabled = g_state.done && !g_state.cancelled;
@@ -431,17 +408,17 @@ static void DrawUI(Graphics& g, float t) {
         }
     }
 
-    // === Футер ===
+    // Футер
     {
         FontFamily ff(L"Segoe UI");
         Font footFont(&ff, 12.f, FontStyleRegular, UnitPixel);
         SolidBrush gray(Color(255, 136, 136, 136));
 
-        // Разделитель
         Pen sep(Color(255, 26, 26, 26), 1.f);
         g.DrawLine(&sep, 56, WIN_H - 48 - 44, WIN_W - 56, WIN_H - 48 - 44);
 
-        g.DrawString(L"v1.0.0", -1, &footFont, PointF(56, WIN_H - 48 - 32), &gray);
+        g.DrawString(L"v1.0.0", -1, &footFont,
+            PointF(56, WIN_H - 48 - 32), &gray);
 
         const wchar_t* right = L"Discord";
         RectF sz;
@@ -451,14 +428,13 @@ static void DrawUI(Graphics& g, float t) {
     }
 }
 
-// ===================== ОБНОВЛЕНИЕ ЛОГИКИ =====================
+// ===================== ЛОГИКА =====================
 static void UpdateLogic(float dt) {
     if (!g_state.running || g_state.done || g_state.cancelled) return;
 
     g_state.stepTimer += dt;
 
     if (g_state.currentStep < 0) {
-        // Начинаем первый шаг
         g_state.currentStep = 0;
         g_state.stepState[0] = 1;
         g_state.stepTimer = 0.f;
@@ -472,16 +448,11 @@ static void UpdateLogic(float dt) {
         return;
     }
 
-    // Целевой прогресс текущего шага
     float sumBefore = 0.f;
     for (int i = 0; i < idx; i++) sumBefore += g_steps[i].weight;
-    float target = sumBefore + g_steps[idx].weight;
-
-    // Длительность шага ~ 1.2–1.8 сек
     float dur = 1.0f + g_steps[idx].weight * 0.02f;
     float k = g_state.stepTimer / dur;
     if (k > 1.f) k = 1.f;
-    // EaseOutCubic
     float e = 1.f - powf(1.f - k, 3.f);
     g_state.progress = sumBefore + g_steps[idx].weight * e;
 
@@ -499,7 +470,7 @@ static void UpdateLogic(float dt) {
     }
 }
 
-// ===================== КЛАСС ОКНА =====================
+// ===================== ОКНО =====================
 class LauncherWindow {
 public:
     LauncherWindow() {
@@ -517,7 +488,6 @@ public:
         hwnd = CreateWindowEx(0, wc.lpszClassName, WIN_TITLE, style,
             0, 0, WIN_W, WIN_H, nullptr, nullptr, wc.hInstance, this);
 
-        // Центрируем
         int sw = GetSystemMetrics(SM_CXSCREEN);
         int sh = GetSystemMetrics(SM_CYSCREEN);
         SetWindowPos(hwnd, nullptr, (sw - WIN_W) / 2, (sh - WIN_H) / 2, 0, 0,
@@ -539,7 +509,6 @@ public:
             TranslateMessage(&msg);
             DispatchMessage(&msg);
 
-            // Обновление логики и перерисовка
             ULONGLONG now = nowMs();
             float dt = (now - last) / 1000.f;
             if (dt > 0.1f) dt = 0.1f;
@@ -600,7 +569,6 @@ private:
     }
 
     void OnClick(int x, int y) {
-        // Кнопки внизу
         float by = WIN_H - 48 - 60 - 20;
         float bx = 56.f;
         float bw = WIN_W - 112.f;
@@ -612,15 +580,14 @@ private:
         RectF r2(bx + halfW + gap, by, halfW, bh);
 
         if (x >= r1.X && x <= r1.X + r1.Width && y >= r1.Y && y <= r1.Y + r1.Height) {
-            // Отменить
             g_state.cancelled = true;
             g_state.running = false;
             return;
         }
         if (x >= r2.X && x <= r2.X + r2.Width && y >= r2.Y && y <= r2.Y + r2.Height) {
             if (g_state.done && !g_state.cancelled) {
-                // TODO: здесь запуск Minecraft / инъекция
-                MessageBoxW(hwnd, L"Здесь будет запуск Minecraft.\nДобавьте вызов java/инжектора.", L"Mint DLC", MB_OK | MB_ICONINFORMATION);
+                MessageBoxW(hwnd, L"Здесь будет запуск Minecraft.\nДобавьте вызов java/инжектора.",
+                    L"Mint DLC", MB_OK | MB_ICONINFORMATION);
             }
             return;
         }
@@ -629,12 +596,10 @@ private:
 
 // ===================== ТОЧКА ВХОДА =====================
 int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
-    // Инициализация GDI+
     GdiplusStartupInput gdiInput;
     ULONG_PTR gdiToken;
     GdiplusStartup(&gdiToken, &gdiInput, nullptr);
 
-    // Инициализация COM (для будущего)
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     int result = 0;
