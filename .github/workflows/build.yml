@@ -1,0 +1,29 @@
+name: Build EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          g++ -O2 -mwindows launcher.cpp -o MintDLC-Launcher.exe -lgdiplus -luser32 -lgdi32 -lole32 -static -municode
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: MintDLC-Launcher
+          path: MintDLC-Launcher.exe
